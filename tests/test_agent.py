@@ -64,10 +64,11 @@ def test_email_without_links_or_brand_finishes_with_unknown_signals(guard):
     assert signals["brand_mismatch"] is None and signals["page_asks_credentials"] is None
 
 
-def test_clearly_safe_email_skips_the_paid_checks(guard):
-    checks, calls = make_checks(verdict(0.05))
+def test_clearly_safe_email_skips_the_cloud_browser(guard):
+    # Free checks always run (the model must not switch them off); the paid page check needs a red flag.
+    checks, calls = make_checks(verdict(0.05), official=None, reports=0)
     process(DHL, Box(), guard, checks)
-    assert calls.pages == [] and calls.akta == [] and calls.keen == []
+    assert calls.pages == [] and calls.keen == ["dhl-parcel-fee.xyz"]
 
 
 def test_failed_model_check_still_runs_checks_and_alerts(guard):
@@ -92,7 +93,7 @@ def test_run_once_keeps_going_after_one_email_fails(guard):
     box.emails = {"boom": None, "m2": PLAIN}
     checks, _ = make_checks(verdict(0.1))
     run_once(box, guard, checks)
-    assert box.applied == [("m2", "label_checked")]
+    assert box.applied == [("boom", "label_review"), ("m2", "label_checked")]
 
 
 def test_no_gmail_change_after_kill_switch(guard):

@@ -30,7 +30,7 @@ def test_akta_http_error_is_unknown_not_crash(guard, fake_http):
 
 def test_keenable_counts_results_that_mention_scams(guard, fake_http):
     results = [{"title": "dhl-parcel-fee.xyz scam warning", "url": "u1", "snippet": ""},
-               {"title": "Is this site legit?", "url": "u2", "snippet": "users report phishing"},
+               {"title": "Is this site legit?", "url": "u2", "snippet": "users report phishing from dhl-parcel-fee.xyz"},
                {"title": "Parcel tracking", "url": "u3", "snippet": "track"},
                {"title": "x", "url": "u4", "snippet": "y"},
                {"title": "z", "url": "u5", "snippet": "w"}]

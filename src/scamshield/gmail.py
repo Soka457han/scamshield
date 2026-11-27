@@ -4,8 +4,8 @@ from __future__ import annotations
 import base64
 import re
 from email import message_from_bytes
+from email.policy import compat32
 from email.policy import default as default_policy
-from email.utils import parseaddr
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -15,6 +15,9 @@ SCOPES = ["https://www.googleapis.com/auth/gmail.modify"]
 LABELS = {"label_checked": "ScamShield/Checked", "label_review": "ScamShield/Review",
           "quarantine": "ScamShield/Quarantine"}
 NEW_MAIL = "in:inbox -label:ScamShield/Checked -label:ScamShield/Review newer_than:2d"
+_ADDR = re.compile(r"[\w.+'-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)")
+_ANGLE = re.compile(r"<[^<>@\s]+@([^<>\s]+)>")
+_AUTH_FAIL = re.compile(r"\b(spf|dkim|dmarc)=fail", re.I)
 _URL = re.compile(r"https?://[^\s<>\"')\]]+")
 
 
@@ -42,24 +45,43 @@ class _Anchors(HTMLParser):
             self._buf.append(data.strip())
 
 
+def _text(part) -> str:
+    try:
+        return part.get_content()
+    except Exception:  # unknown charset or broken encoding: never let the sender opt out of checking
+        return (part.get_payload(decode=True) or b"").decode("utf-8", "replace")
+
+
+def _sender(raw_from: str) -> tuple[str, tuple[str, ...]]:
+    """The real sending domain is the last <address>. Two different addresses in From is itself a red flag."""
+    domains = [d.lower() for d in _ADDR.findall(raw_from)]
+    angle = _ANGLE.findall(raw_from)
+    domain = (angle[-1] if angle else (domains[-1] if domains else "")).lower().rstrip(">")
+    flags = ("malformed sender address",) if len(set(domains)) > 1 else ()
+    return domain, flags
+
+
 def parse_email(mid: str, raw: bytes) -> Email:
     msg = message_from_bytes(raw, policy=default_policy)
-    sender = str(msg.get("From", ""))
-    addr = parseaddr(sender)[1]
+    # The modern parser "repairs" a spoofed From and drops the real address, so read the raw header.
+    raw_from = str(message_from_bytes(raw, policy=compat32).get("From", "") or "")
+    sender_domain, flags = _sender(raw_from)
+    if any(_AUTH_FAIL.search(str(h)) for h in (msg.get_all("Authentication-Results") or [])):
+        flags += ("failed sender authentication (SPF/DMARC)",)
     plain = msg.get_body(preferencelist=("plain",))
     html = msg.get_body(preferencelist=("html",))
     links: list[Link] = []
-    body = plain.get_content() if plain else ""
+    body = _text(plain) if plain else ""
     if html:
         p = _Anchors()
-        p.feed(html.get_content())
+        p.feed(_text(html))
         links = p.links
         body = body or " ".join(t.strip() for t in p.text if t.strip())
     if not links:
         links = [Link(u, "") for u in _URL.findall(body)]
     web = [l for l in links if l.url.lower().startswith(("http://", "https://"))]
-    return Email(id=mid, sender=sender, sender_domain=addr.rpartition("@")[2].lower(),
-                 subject=str(msg.get("Subject", "")), body_text=body, links=tuple(dict.fromkeys(web)))
+    return Email(id=mid, sender=raw_from, sender_domain=sender_domain, subject=str(msg.get("Subject", "")),
+                 body_text=body, links=tuple(dict.fromkeys(web)), sender_flags=flags)
 
 
 class GmailBox:
@@ -93,7 +115,13 @@ class GmailBox:
 
     def list_new(self, max: int = 20) -> list[str]:
         res = self.svc.users().messages().list(userId="me", q=NEW_MAIL, maxResults=max).execute()
-        return [m["id"] for m in res.get("messages", [])]
+        handled = {self._label_ids()[n] for n in LABELS.values()}
+        fresh = []
+        for m in res.get("messages", []):  # filter by label id too: never trust search syntax alone
+            labels = self.svc.users().messages().get(userId="me", id=m["id"], format="minimal").execute()["labelIds"]
+            if not handled & set(labels):
+                fresh.append(m["id"])
+        return fresh
 
     def get(self, mid: str) -> Email:
         raw = self.svc.users().messages().get(userId="me", id=mid, format="raw").execute()["raw"]

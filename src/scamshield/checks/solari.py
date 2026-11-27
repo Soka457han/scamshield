@@ -68,11 +68,18 @@ def inspect_page(url: str, guard, look=look) -> tuple[bool | None, bytes | None]
         raise
     except Exception:
         return None, None
+    sid, cdp = session.get("sessionId") or session.get("id"), session.get("cdpEndpoint")
+    if not sid or not cdp:
+        guard.trace.write("tool", "solari.session", {"fields": sorted(session)}, event="error",
+                          error="session response missing id or cdpEndpoint")
+        if sid:
+            _release(guard, sid)
+        return None, None
     try:
-        return guard.call("solari.inspect", look, session["cdpEndpoint"], target, summary={"url": target})
+        return guard.call("solari.inspect", look, cdp, target, summary={"url": target})
     except KillSwitchTripped:
         raise
     except Exception:
         return None, None
     finally:
-        _release(guard, session["sessionId"])
+        _release(guard, sid)

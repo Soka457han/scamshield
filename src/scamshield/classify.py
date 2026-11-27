@@ -40,12 +40,21 @@ def _ask(client, email: Email) -> Verdict:
     return msg.parsed_output
 
 
+_CLIENT = None
+
+
+def _client():
+    global _CLIENT
+    if _CLIENT is None:
+        import anthropic
+        _CLIENT = anthropic.Anthropic(max_retries=2, timeout=90)
+    return _CLIENT
+
+
 def classify(email: Email, guard, client=None) -> Verdict | None:
     """None means 'could not check', which the policy turns into review + alert, never 'safe'."""
-    if client is None:
-        import anthropic
-        client = anthropic.Anthropic(max_retries=2, timeout=90)
     try:
+        client = client or _client()  # a missing key or bad config is "could not check" too
         return guard.call("claude.classify", _ask, client, email, summary={"email": email.id})
     except KillSwitchTripped:
         raise

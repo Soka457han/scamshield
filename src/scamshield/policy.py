@@ -6,6 +6,7 @@ from .models import Decision, Signals
 QUARANTINE_AT = 0.85
 REVIEW_AT = 0.40
 CORROBORATED_AT = 0.50  # model score needed to quarantine when 2+ checks agree
+REPORTS_MIN = 2  # web results naming the domain as a scam before it counts as evidence
 
 
 def _evidence(s: Signals) -> list[str]:
@@ -15,8 +16,9 @@ def _evidence(s: Signals) -> list[str]:
                      + (f" (real domain: {s.official_domain})" if s.official_domain else ""))
     if s.page_asks_credentials is True:
         found.append("the link opens a page asking for a password or card number")
-    if s.scam_reports:
-        found.append(f"{s.scam_reports} web result(s) report this sender as a scam")
+    if (s.scam_reports or 0) >= REPORTS_MIN:
+        found.append(f"{s.scam_reports} web results report this sender as a scam")
+    found += list(s.sender_flags)
     return found
 
 
@@ -30,6 +32,10 @@ def decide(s: Signals) -> Decision:
     score = v.scam_likelihood
     reasons = tuple(v.reasons) + tuple(evidence)
 
+    # Mail really sent from the brand's own domain, with no header red flags, is at most "review".
+    verified = s.brand_mismatch is False and not s.sender_flags
+    if verified and (score >= REVIEW_AT or evidence):
+        return Decision("label_review", True, ("sender verified as the real brand, but it looks unusual", *reasons))
     if score >= QUARANTINE_AT:
         return Decision("quarantine", True, reasons)
     if v.injection_detected and score >= CORROBORATED_AT:

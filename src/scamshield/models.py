@@ -23,6 +23,7 @@ class Email:
     subject: str
     body_text: str
     links: tuple[Link, ...] = ()
+    sender_flags: tuple[str, ...] = ()  # e.g. malformed From, failed SPF/DMARC
 
 
 class Verdict(BaseModel):
@@ -43,6 +44,7 @@ class Signals:
     scam_reports: int | None = None
     page_asks_credentials: bool | None = None
     page_screenshot: bytes | None = None
+    sender_flags: tuple[str, ...] = ()
     errors: list[str] = field(default_factory=list)
 
 

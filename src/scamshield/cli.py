@@ -7,8 +7,9 @@ import sys
 import time
 from pathlib import Path
 
-ALLOWED_HOSTS = frozenset({"gmail.googleapis.com", "oauth2.googleapis.com", "api.akta.pro", "api.keenable.ai",
-                           "api.getsolari.com", "api.telegram.org"})
+# Hosts ScamShield's own HTTP session may reach (akta, Keenable, Solari session API, Telegram).
+# Gmail, Google auth and the Anthropic SDK use their own HTTP clients: see SAFETY.md.
+ALLOWED_HOSTS = frozenset({"api.akta.pro", "api.keenable.ai", "api.getsolari.com", "api.telegram.org"})
 
 
 def format_line(rec: dict) -> str:
@@ -41,25 +42,20 @@ def cmd_run(root: Path, every: int, resume: bool, once: bool) -> int:
             return 2
         stop.unlink()
     from dotenv import load_dotenv
-    from .agent import default_checks, run_once
+    from .agent import default_checks, run_forever, run_once
     from .guard import KillSwitchTripped
     load_dotenv(root / ".env")
     guard, box, checks = _guard(root), _box(root), default_checks()
     print(f"ScamShield watching. Trace: {guard.trace.path}  Stop with: scamshield stop")
-    try:
-        while True:
-            n = run_once(box, guard, checks)
-            print(f"checked {n} new email(s)")
-            if once:
-                return 0
-            for _ in range(every):
-                if guard.stopped():
-                    raise KillSwitchTripped("idle")
-                time.sleep(1)
-    except KillSwitchTripped:
-        guard.trace.write("stopped", "killswitch", {"reason": "STOP file"})
-        print("stopped by kill switch")
+    if once:
+        try:
+            print(f"checked {run_once(box, guard, checks)} new email(s)")
+        except KillSwitchTripped:
+            print("stopped by kill switch")
         return 0
+    run_forever(box, guard, checks, every=every)
+    print("stopped by kill switch")
+    return 0
 
 
 def cmd_tail(root: Path, follow: bool) -> int:
