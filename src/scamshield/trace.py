@@ -9,6 +9,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 _SECRET_KEY = re.compile(r"key|token|secret|cdp|authorization|password", re.I)
+# Secrets that can hide inside ordinary strings (error messages carry request URLs).
+_SECRET_VALUE = re.compile(r"bot\d+:[\w-]{20,}|sk-ant-[\w-]+|slr_live_\w+|keen_\w+|trg_live_\w+|wss://\S+")
 
 
 def _redact(value):
@@ -16,6 +18,8 @@ def _redact(value):
         return {k: "[REDACTED]" if _SECRET_KEY.search(str(k)) else _redact(v) for k, v in value.items()}
     if isinstance(value, (list, tuple)):
         return [_redact(v) for v in value]
+    if isinstance(value, str):
+        return _SECRET_VALUE.sub("[REDACTED]", value)
     return value
 
 

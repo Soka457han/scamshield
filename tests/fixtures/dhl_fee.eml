@@ -1,0 +1,17 @@
+From: "DHL Express" <support@mail.dhl-parcel-fee.xyz>
+To: mom@family.test
+Subject: Your parcel is on hold - customs fee $4.00
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="b1"
+
+--b1
+Content-Type: text/plain; charset=utf-8
+
+Dear customer, your parcel is held. Pay the $4.00 fee: https://pay.dhl-parcel-fee.xyz/fee?id=77
+--b1
+Content-Type: text/html; charset=utf-8
+
+<html><body><p>Dear customer, your parcel is <b>held</b>.</p>
+<a href="https://pay.dhl-parcel-fee.xyz/fee?id=77">Pay $4.00 now</a>
+<a href="mailto:help@dhl-parcel-fee.xyz">Contact</a></body></html>
+--b1--

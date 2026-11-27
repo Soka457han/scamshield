@@ -28,3 +28,13 @@ def test_records_returns_written_records(tmp_path):
     t.write(step="a", tool="t", data={})
     t.write(step="b", tool="t", data={})
     assert [r["step"] for r in t.records()] == ["a", "b"]
+
+
+def test_tokens_inside_strings_are_scrubbed(tmp_path):
+    t = Trace(tmp_path)
+    t.write(step="x", tool="telegram.alert", data={},
+            error="ConnectionError: https://api.telegram.org/bot123456:AAH-abcdefghijklmnopqrstuvwxyz012345/sendMessage",
+            note="key sk-ant-api03-SECRETSECRET and slr_live_abc123 and keen_xyz789")
+    raw = t.path.read_text(encoding="utf-8")
+    for secret in ("AAH-abcdefghijklmnopqrstuvwxyz012345", "SECRETSECRET", "slr_live_abc123", "keen_xyz789"):
+        assert secret not in raw
