@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+token.json
+credentials.json
+STOP
+spike/
+.superpowers/
+.pytest_cache/
+traces/*.png
