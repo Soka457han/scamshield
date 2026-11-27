@@ -29,6 +29,7 @@ def send_alert(d: Decision, e: Email, s: Signals, guard) -> None:
     api = f"https://api.telegram.org/bot{os.environ['TELEGRAM_BOT_TOKEN']}"
     chat = os.environ["OWNER_TELEGRAM_CHAT_ID"]
     text = format_alert(d, e, s)
+    guard.trace.write("outbound", "telegram.send", {"text": text, "photo": bool(s.page_screenshot)})
     http = guard.http()
     if s.page_screenshot:
         r = http.post(f"{api}/sendPhoto", data={"chat_id": chat, "caption": text[:1024]},

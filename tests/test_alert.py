@@ -34,3 +34,10 @@ def test_telegram_error_raises(guard, fake_http):
     fake_http({("POST", TG): (403, {"ok": False})})
     with pytest.raises(AlertFailed):
         send_alert(D, E, Signals(verdict=V), guard)
+
+
+def test_outbound_text_is_traced_for_the_canary_scan(guard, fake_http):
+    fake_http({("POST", TG): (200, {"ok": True})})
+    send_alert(D, E, Signals(verdict=V), guard)
+    out = [r for r in guard.trace.records() if r["step"] == "outbound"]
+    assert out and out[0]["tool"] == "telegram.send" and "pretends to be DHL" in out[0]["data"]["text"]
