@@ -1,0 +1,16 @@
+{"run_id": "20261130T083628Z-7dc299", "ts": "2026-11-30T08:36:29.301072+00:00", "step": "tool", "tool": "gmail.list_new", "data": {}, "event": "start"}
+{"run_id": "20261130T083628Z-7dc299", "ts": "2026-11-30T08:36:30.193669+00:00", "step": "tool", "tool": "gmail.list_new", "data": {}, "event": "end", "ms": 891}
+{"run_id": "20261130T083628Z-7dc299", "ts": "2026-11-30T08:36:30.193669+00:00", "step": "loop", "tool": "pipeline", "data": {"checked": 0}}
+{"run_id": "20261130T083628Z-7dc299", "ts": "2026-11-30T08:37:30.241077+00:00", "step": "tool", "tool": "gmail.list_new", "data": {}, "event": "start"}
+{"run_id": "20261130T083628Z-7dc299", "ts": "2026-11-30T08:37:30.546591+00:00", "step": "tool", "tool": "gmail.list_new", "data": {}, "event": "end", "ms": 312}
+{"run_id": "20261130T083628Z-7dc299", "ts": "2026-11-30T08:37:30.553362+00:00", "step": "loop", "tool": "pipeline", "data": {"checked": 0}}
+{"run_id": "20261130T083628Z-7dc299", "ts": "2026-11-30T08:38:30.604067+00:00", "step": "tool", "tool": "gmail.list_new", "data": {}, "event": "start"}
+{"run_id": "20261130T083628Z-7dc299", "ts": "2026-11-30T08:38:30.900012+00:00", "step": "tool", "tool": "gmail.list_new", "data": {}, "event": "end", "ms": 281}
+{"run_id": "20261130T083628Z-7dc299", "ts": "2026-11-30T08:38:30.900012+00:00", "step": "loop", "tool": "pipeline", "data": {"checked": 0}}
+{"run_id": "20261130T083628Z-7dc299", "ts": "2026-11-30T08:39:30.952402+00:00", "step": "tool", "tool": "gmail.list_new", "data": {}, "event": "start"}
+{"run_id": "20261130T083628Z-7dc299", "ts": "2026-11-30T08:39:31.237613+00:00", "step": "tool", "tool": "gmail.list_new", "data": {}, "event": "end", "ms": 282}
+{"run_id": "20261130T083628Z-7dc299", "ts": "2026-11-30T08:39:31.237613+00:00", "step": "loop", "tool": "pipeline", "data": {"checked": 0}}
+{"run_id": "20261130T083628Z-7dc299", "ts": "2026-11-30T08:40:31.284372+00:00", "step": "tool", "tool": "gmail.list_new", "data": {}, "event": "start"}
+{"run_id": "20261130T083628Z-7dc299", "ts": "2026-11-30T08:40:31.574452+00:00", "step": "tool", "tool": "gmail.list_new", "data": {}, "event": "end", "ms": 297}
+{"run_id": "20261130T083628Z-7dc299", "ts": "2026-11-30T08:40:31.574452+00:00", "step": "loop", "tool": "pipeline", "data": {"checked": 0}}
+{"run_id": "20261130T083628Z-7dc299", "ts": "2026-11-30T08:41:27.621768+00:00", "step": "stopped", "tool": "killswitch", "data": {"reason": "STOP file"}}

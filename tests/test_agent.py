@@ -35,7 +35,7 @@ def make_checks(v, official="dhl.com", reports=2, page=(True, b"PNG")):
     calls = SimpleNamespace(alerts=[], pages=[], akta=[], keen=[])
     ns = SimpleNamespace(
         classify=lambda e, g: v,
-        official_domain=lambda b, g: calls.akta.append(b) or official,
+        official_domains=lambda b, g: calls.akta.append(b) or ((official,) if official else ()),
         scam_reports=lambda d, g: calls.keen.append(d) or reports,
         inspect_page=lambda u, g: calls.pages.append(u) or page,
         alert=lambda d, e, s, g: calls.alerts.append(d))

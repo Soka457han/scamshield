@@ -8,4 +8,4 @@ STOP
 spike/
 .superpowers/
 .pytest_cache/
-traces/*.png
+/traces/

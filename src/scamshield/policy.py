@@ -30,7 +30,7 @@ def decide(s: Signals) -> Decision:
 
     v = s.verdict
     score = v.scam_likelihood
-    reasons = tuple(v.reasons) + tuple(evidence)
+    reasons = tuple(evidence) + tuple(v.reasons)  # checked facts first: the alert shows only the first 4
 
     # Mail really sent from the brand's own domain, with no header red flags, is at most "review".
     verified = s.brand_mismatch is False and not s.sender_flags

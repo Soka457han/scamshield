@@ -16,7 +16,7 @@
 
 The user is entering Agentware 2026 solo. Code freeze is **Nov 30 18:00 UTC = Dec 1 00:00 local**, and code written before kickoff is banned (kickoff has passed, so a fresh repo is fine). The idea came from what actually won: Raptors judges reward a narrow job done fully, honest traces, safety enforced in code, and "here's the failure we didn't fix". They punish READMEs that claim more than the code does, unchecked errors, and copied code. Scoring: Autonomy 30, Usefulness 25, Reliability 20 (Trap Pack), Engineering 15, Demo 10, plus up to **+4 safety** (guardrails in code, live monitoring, kill switch that cancels pending calls, audit trail) and a $100 Best Kill Switch prize.
 
-The hook: **"My mom almost paid a fake $4 parcel fee. ScamShield clicks the link so she doesn't."**
+The hook: **"A parent gets an email asking for a $4 parcel fee. ScamShield clicks the link so they don't."**
 
 ### Sponsor facts verified in docs (adapters use these)
 - **akta.pro**: `GET https://api.akta.pro/api/v1/company/search?query=<name>`, header `x-api-key`, **0 credits** on the free plan (25 req/min). Returns `data[]` with `name`, `website`. Fuzzy matches, so only an exact (case-insensitive) name match counts.

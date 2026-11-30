@@ -17,7 +17,7 @@ def verdict(score, brand=None):
 def checks_for(v, official="dhl.com", reports=0, page=(True, b"PNG")):
     calls = SimpleNamespace(alerts=[], pages=[], akta=[])
     ns = SimpleNamespace(classify=lambda e, g: v,
-                         official_domain=lambda b, g: calls.akta.append(b) or official,
+                         official_domains=lambda b, g: calls.akta.append(b) or ((official,) if official else ()),
                          scam_reports=lambda d, g: reports,
                          inspect_page=lambda u, g: calls.pages.append(u) or page,
                          alert=lambda d, e, s, g: calls.alerts.append((d, e)))
@@ -109,10 +109,10 @@ def test_i2_failed_dmarc_is_evidence():
     assert "failed sender authentication (SPF/DMARC)" in e.sender_flags
 
 
-# I3: missing Anthropic config is "could not check", not a crash
-def test_i3_client_construction_failure_becomes_none(guard, monkeypatch):
+# I3: missing LLM config is "could not check", not a crash (and makes no network call)
+def test_i3_missing_llm_key_becomes_none(guard, monkeypatch):
     from scamshield import classify as c
-    monkeypatch.setattr(c, "_client", lambda: (_ for _ in ()).throw(RuntimeError("no ANTHROPIC_API_KEY")))
+    monkeypatch.delenv("LLM_API_KEY", raising=False)
     assert c.classify(FAKE_DHL, guard) is None
 
 
@@ -153,7 +153,7 @@ def test_i6_solari_without_any_session_id_returns_unknown(guard, fake_http):
 def test_i7_links_on_the_real_brand_domain_are_skipped():
     e = Email(id="m", sender="s", sender_domain="x.test", subject="", body_text="",
               links=(Link("https://www.dhl.com/", ""), Link("https://google.com/", ""), Link("https://pay.phish.xyz/f", "")))
-    hosts = [l.url for l in _pick_links(e, official="dhl.com")]
+    hosts = [l.url for l in _pick_links(e, official=("dhl.com",))]
     assert "https://pay.phish.xyz/f" in hosts and "https://www.dhl.com/" not in hosts
 
 
@@ -168,12 +168,14 @@ def test_i8_akta_and_keenable_reraise_kill_switch(guard):
     from scamshield.checks import akta, keenable
     guard.stop_file.touch()
     with pytest.raises(KillSwitchTripped):
-        akta.official_domain("DHL", guard)
+        akta.known_domains("DHL", guard)
+    with pytest.raises(KillSwitchTripped):
+        keenable.official_site("DHL", guard)
     with pytest.raises(KillSwitchTripped):
         keenable.scam_reports("x.test", guard)
 
 
-# I9: alerts are defanged and do not trigger link previews
+# I9: addresses in alerts can't be tapped (code text, or defanged as a fallback) and never get link previews
 def test_i9_alert_is_defanged_and_previews_disabled(guard, fake_http):
     import json
     from scamshield.alert import send_alert
@@ -183,9 +185,33 @@ def test_i9_alert_is_defanged_and_previews_disabled(guard, fake_http):
                 injection_detected=False, summary_for_owner="Pay at https://pay.dhl-parcel-fee.xyz/f now")
     send_alert(Decision("quarantine", True, tuple(v.reasons)), FAKE_DHL, Signals(verdict=v), guard)
     body = json.loads(fake.requests[0].body)
-    assert body["link_preview_options"] == {"is_disabled": True}
-    assert "https://" not in body["text"] and "dhl-parcel-fee.xyz" not in body["text"]
-    assert "dhl-parcel-fee[.]xyz" in body["text"]
+    import re
+    assert body["link_preview_options"] == {"is_disabled": True} and body["parse_mode"] == "HTML"
+    assert "<code>pay.dhl-parcel-fee.xyz/f</code>" in body["text"]
+    outside_code = re.sub(r"<code>.*?</code>", "", body["text"])
+    assert "dhl-parcel-fee" not in outside_code and "https://" not in body["text"]
+
+
+def test_i9_rejected_formatting_falls_back_to_defanged_text(guard, monkeypatch):
+    import json
+    from scamshield.alert import send_alert
+    from scamshield.models import Decision
+    import requests
+    sent = []
+
+    def send(self, request, **kw):
+        sent.append(request)
+        r = requests.Response()
+        r.status_code = 400 if len(sent) == 1 else 200
+        r._content, r.url, r.request = b"{}", request.url, request
+        return r
+
+    monkeypatch.setattr(requests.adapters.HTTPAdapter, "send", send)
+    v = Verdict(scam_likelihood=0.9, claimed_brand="DHL", reasons=["r"], injection_detected=False,
+                summary_for_owner="Pay at https://pay.dhl-parcel-fee.xyz/f now")
+    send_alert(Decision("quarantine", True, ("r",)), FAKE_DHL, Signals(verdict=v), guard)
+    second = json.loads(sent[1].body)
+    assert "parse_mode" not in second and "dhl-parcel-fee[.]xyz" in second["text"] and "https://" not in second["text"]
 
 
 # I10: already-handled mail is filtered by label id, not by search syntax

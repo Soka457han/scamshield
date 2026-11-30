@@ -6,26 +6,56 @@ AKTA = "https://api.akta.pro/api/v1/company/search"
 KEEN = "https://api.keenable.ai/v1/search"
 
 
-def test_akta_single_exact_match_returns_registrable_domain(guard, fake_http):
-    fake_http({("GET", AKTA): (200, {"data": [{"name": "DHL", "website": "www.dhl.com"},
-                                              {"name": "DHL Express Logistics", "website": "dhlexp.io"}]})})
-    assert akta.official_domain("dhl", guard) == "dhl.com"
+def test_akta_keeps_well_known_matches_best_rank_first(guard, fake_http):
+    fake_http({("GET", AKTA): (200, {"data": [
+        {"name": "Apple", "website": "https://www.apple.com.mx", "akta_rank": 15946},
+        {"name": "Apple Inc.", "website": "https://www.apple.com", "akta_rank": 105},
+        {"name": "Apple Hospitality REIT", "website": "applehospitalityreit.com", "akta_rank": 4035},
+        {"name": "Applebee", "website": "applebees.com", "akta_rank": 900}]})})
+    assert akta.known_domains("Apple", guard) == ["apple.com", "apple.com.mx"]
 
 
-def test_akta_ambiguous_exact_matches_are_unverified(guard, fake_http):
-    fake_http({("GET", AKTA): (200, {"data": [{"name": "Canva", "website": "canva.com"},
-                                              {"name": "Canva", "website": "canva-prints.net"}]})})
-    assert akta.official_domain("Canva", guard) is None
+def test_akta_parent_and_glued_names_match(guard, fake_http):
+    fake_http({("GET", AKTA): (200, {"data": [{"name": "Microsoft", "website": "microsoft.com", "akta_rank": 1},
+                                              {"name": "Amazonprime", "website": "amazon.com", "akta_rank": 14999}]})})
+    assert akta.known_domains("Microsoft 365", guard) == ["microsoft.com"]
+    assert akta.known_domains("Amazon Prime", guard) == ["amazon.com"]
 
 
-def test_akta_no_exact_match_is_unverified(guard, fake_http):
-    fake_http({("GET", AKTA): (200, {"data": [{"name": "Canvas Inc", "website": "canvas.io"}]})})
-    assert akta.official_domain("Canva", guard) is None
+def test_akta_obscure_namesake_is_ignored(guard, fake_http):
+    # live data: "Facebook" -> a Shopify store at rank 88k; "Coinbase" must not lose its "co"
+    fake_http({("GET", AKTA): (200, {"data": [{"name": "facebook", "website": "x.myshopify.com", "akta_rank": 88592},
+                                              {"name": "Coinbase", "website": "coinbase.com", "akta_rank": 6}]})})
+    assert akta.known_domains("Facebook", guard) == []
+    assert akta.known_domains("Coinbase", guard) == ["coinbase.com"]
 
 
 def test_akta_http_error_is_unknown_not_crash(guard, fake_http):
     fake_http({("GET", AKTA): (500, {"error": "boom"})})
-    assert akta.official_domain("DHL", guard) is None
+    assert akta.known_domains("DHL", guard) == []
+
+
+def test_keenable_official_site_needs_a_clear_majority(guard, fake_http):
+    urls = ["https://www.dhl.com/", "https://dhl.com/track", "https://www.dhl.com/de", "https://wiki.test/DHL", "https://x.test"]
+    fake = fake_http({("POST", KEEN): (200, {"results": [{"url": u} for u in urls]})})
+    assert keenable.official_site("DHL", guard) == "dhl.com"
+    assert json.loads(fake.requests[0].body)["query"] == "DHL official website"
+
+
+def test_keenable_official_site_tie_or_noise_is_unknown(guard, fake_http):
+    fake_http({("POST", KEEN): (200, {"results": [{"url": "https://a.test"}, {"url": "https://a.test/x"},
+                                                  {"url": "https://b.test"}, {"url": "https://b.test/y"}]})})
+    assert keenable.official_site("X", guard) is None
+
+
+def test_brand_combines_web_vote_and_akta(guard, monkeypatch):
+    from scamshield.checks import brand
+    monkeypatch.setattr(keenable, "official_site", lambda b, g: "dhl.com")
+    monkeypatch.setattr(akta, "known_domains", lambda b, g: ["dhl.de", "dhl.com"])
+    assert brand.official_domains("DHL", guard) == ("dhl.com", "dhl.de")
+    monkeypatch.setattr(keenable, "official_site", lambda b, g: None)
+    monkeypatch.setattr(akta, "known_domains", lambda b, g: [])
+    assert brand.official_domains("Nobody", guard) == ()
 
 
 def test_keenable_counts_results_that_mention_scams(guard, fake_http):

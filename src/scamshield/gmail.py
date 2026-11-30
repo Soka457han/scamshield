@@ -18,7 +18,7 @@ NEW_MAIL = "in:inbox -label:ScamShield/Checked -label:ScamShield/Review newer_th
 _ADDR = re.compile(r"[\w.+'-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)")
 _ANGLE = re.compile(r"<[^<>@\s]+@([^<>\s]+)>")
 _AUTH_FAIL = re.compile(r"\b(spf|dkim|dmarc)=fail", re.I)
-_URL = re.compile(r"https?://[^\s<>\"')\]]+")
+_URL = re.compile(r"https?://[^\s<>\"'`)\]]+")
 
 
 class ActionNotConfirmed(Exception):
@@ -28,18 +28,24 @@ class ActionNotConfirmed(Exception):
 class _Anchors(HTMLParser):
     def __init__(self):
         super().__init__()
-        self.links, self.text, self._href, self._buf = [], [], None, []
+        self.links, self.text, self._href, self._buf, self._skip = [], [], None, [], 0
 
     def handle_starttag(self, tag, attrs):
+        if tag in ("style", "script"):
+            self._skip += 1
         if tag == "a":
             self._href, self._buf = dict(attrs).get("href"), []
 
     def handle_endtag(self, tag):
+        if tag in ("style", "script") and self._skip:
+            self._skip -= 1
         if tag == "a" and self._href:
             self.links.append(Link(self._href.strip(), " ".join(self._buf).strip()))
             self._href = None
 
     def handle_data(self, data):
+        if self._skip:
+            return
         self.text.append(data)
         if self._href is not None:
             self._buf.append(data.strip())
@@ -76,7 +82,15 @@ def parse_email(mid: str, raw: bytes) -> Email:
         p = _Anchors()
         p.feed(_text(html))
         links = p.links
-        body = body or " ".join(t.strip() for t in p.text if t.strip())
+        html_text = [" ".join(t.split()) for t in p.text if t.strip()]
+        if body:
+            # White-on-white or tiny text lives only in the HTML part: the reader can't see it, an AI would obey it.
+            seen = " ".join(body.split())
+            hidden = [t for t in html_text if t not in seen]
+            if hidden:
+                body += "\n\n[Text found only in the HTML version, possibly hidden from the reader]\n" + " ".join(hidden)
+        else:
+            body = " ".join(html_text)
     if not links:
         links = [Link(u, "") for u in _URL.findall(body)]
     web = [l for l in links if l.url.lower().startswith(("http://", "https://"))]

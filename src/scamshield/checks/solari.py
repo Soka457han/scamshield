@@ -36,9 +36,10 @@ def _release(guard, session_id: str) -> None:
     # Cleanup must still run after STOP, so it bypasses the kill-switch check (fixed host, fixed path).
     try:
         requests.delete(f"{API}/sessions/{session_id}", headers=_headers(), timeout=15)
-        guard.trace.write("tool", "solari.release", {"session": session_id}, event="end")
+        guard.trace.write("tool", "solari.release", {"session": session_id[:6] + "..."}, event="end")
     except Exception as e:
-        guard.trace.write("tool", "solari.release", {"session": session_id}, event="error", error=repr(e))
+        guard.trace.write("tool", "solari.release", {"session": session_id[:6] + "..."}, event="error",
+                          error=type(e).__name__)  # the error text can carry the session URL
 
 
 def look(cdp_endpoint: str, url: str) -> tuple[bool, bytes]:

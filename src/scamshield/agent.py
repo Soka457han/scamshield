@@ -1,6 +1,7 @@
 """One fixed pipeline per email: verdict -> checks -> policy -> one allowlisted action -> alert."""
 from __future__ import annotations
 
+import re
 import time
 from email.utils import parseaddr
 from types import SimpleNamespace
@@ -13,12 +14,14 @@ from .policy import REPORTS_MIN, decide
 
 CHECK_AT = 0.25  # model score at which the cloud-browser page check runs even without other red flags
 MAX_LINKS = 2
+# Opening these can act for the reader (unsubscribe, opt out), so they are never visited.
+_ACTION_LINK = re.compile(r"unsubscribe|opt[-_ ]?out|email[-_ ]?preferences|manage[-_ ]?subscription", re.I)
 
 
 def default_checks() -> SimpleNamespace:
     from . import alert, classify
-    from .checks import akta, keenable, solari
-    return SimpleNamespace(classify=classify.classify, official_domain=akta.official_domain,
+    from .checks import brand, keenable, solari
+    return SimpleNamespace(classify=classify.classify, official_domains=brand.official_domains,
                            scam_reports=keenable.scam_reports, inspect_page=solari.inspect_page,
                            alert=alert.send_alert)
 
@@ -37,12 +40,12 @@ def _text_names_other_host(link) -> bool:
     return bool(shown and real and registrable_domain(shown) != registrable_domain(real))
 
 
-def _pick_links(email: Email, official: str | None) -> list:
+def _pick_links(email: Email, official=()) -> list:
     """Links on the brand's real domain are skipped; links whose text shows a different host go first."""
     seen, candidates = set(), []
     for link in email.links:
         host = _host(link.url)
-        if not host or host in seen or (official and brand_matches(host, official)):
+        if not host or host in seen or any(brand_matches(host, o) for o in official or ())                 or _ACTION_LINK.search(link.url) or _ACTION_LINK.search(link.text):
             continue
         seen.add(host)
         candidates.append(link)
@@ -68,24 +71,30 @@ def process(email: Email, box, guard, checks) -> Decision:
                                           "link_hosts": [_host(l.url) for l in email.links],
                                           "sender_flags": list(email.sender_flags)})
     v = checks.classify(email, guard)
-    guard.trace.write("verdict", "claude.classify", {"email": email.id, "verdict": v.model_dump() if v else None})
+    guard.trace.write("verdict", "llm.classify", {"email": email.id, "verdict": v.model_dump() if v else None})
     s = Signals(verdict=v, sender_flags=email.sender_flags)
     if v is None:
         s.errors.append("model check failed")
 
     # The cheap checks always run: the model's opinion must not be able to switch them off.
     brand = (v.claimed_brand if v and v.claimed_brand else None) or display_name_brand(email)
+    official = ()
     if brand and email.sender_domain:
-        s.official_domain = checks.official_domain(brand, guard)
-        if s.official_domain:
-            s.brand_mismatch = not brand_matches(email.sender_domain, s.official_domain)
+        official = checks.official_domains(brand, guard)
+        if official:
+            s.official_domain = official[0]
+            s.brand_mismatch = not any(brand_matches(email.sender_domain, o) for o in official)
     if email.sender_domain:
         s.scam_reports = checks.scam_reports(email.sender_domain, guard)
 
-    links = _pick_links(email, s.official_domain)
+    links = _pick_links(email, official)
     red_flag = (v is None or v.scam_likelihood >= CHECK_AT or v.injection_detected or s.brand_mismatch is True
                 or (s.scam_reports or 0) >= REPORTS_MIN or bool(email.sender_flags))
-    if links and red_flag:
+    if links and red_flag and v is not None and v.injection_detected:
+        # Links in an email that tries to instruct the agent are the attacker's chosen targets: never open them.
+        guard.trace.write("skipped", "solari.page", {"email": email.id, "links": len(links),
+                                                     "reason": "email tried to instruct the agent"})
+    elif links and red_flag:
         pages = guard.map("solari.page", lambda l: checks.inspect_page(l.url, guard), links,
                           summary_of=lambda l: {"host": _host(l.url)})
         s.page_asks_credentials = _combine([asks for asks, _ in pages])

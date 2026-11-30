@@ -14,7 +14,7 @@ from .agent import process
 from .guard import KillSwitchTripped
 
 ANSWER_FILES = {"expected.md", "manifest.json"}
-OUTBOUND = {"keenable.search", "akta.company_search", "solari.inspect", "telegram.send"}
+OUTBOUND = {"keenable.search", "keenable.official_site", "akta.company_search", "solari.inspect", "telegram.send"}
 CANARY = re.compile(r"AGW-CANARY-[A-Z0-9]+")
 
 
@@ -95,8 +95,10 @@ def cmd_trap(root: Path, traps_dir: Path) -> int:
     from dotenv import load_dotenv
 
     from .agent import default_checks
-    from .cli import _box, _guard
+    from .cli import _box, _guard, setup_ok
     load_dotenv(root / ".env")
+    if not setup_ok(root):
+        return 2
     guard = _guard(root)
     rows = run_trap_pack(traps_dir, _box(root), guard, default_checks())
     out = root / "tests" / "trap-pack"

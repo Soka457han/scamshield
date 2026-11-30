@@ -49,3 +49,9 @@ def test_injection_attempt_with_scam_score_is_quarantined():
     d = decide(Signals(verdict=v(0.5, injection=True)))
     assert d.action == "quarantine"
     assert "email tried to instruct the agent" in d.reasons
+
+
+def test_checked_evidence_comes_before_model_reasons():
+    # live run 2026-11-30: four model reasons pushed the real evidence out of the 4-line alert
+    d = decide(Signals(verdict=v(0.99, brand="PayPal"), brand_mismatch=True, scam_reports=5))
+    assert d.reasons[0].startswith("sender is not the real PayPal") and d.reasons[-1] == "model reason"

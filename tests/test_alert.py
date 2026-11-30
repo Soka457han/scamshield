@@ -13,7 +13,7 @@ TG = "https://api.telegram.org/"
 
 def test_text_has_summary_sender_subject_but_never_the_body():
     text = format_alert(D, E, Signals(verdict=V))
-    assert "pretends to be DHL" in text and "dhl-parcel-fee[.]xyz" in text and "Parcel held" in text
+    assert "pretends to be DHL" in text and "dhl-parcel-fee.xyz" in text and "Parcel held" in text
     assert "SECRET BODY TEXT" not in text
 
 
