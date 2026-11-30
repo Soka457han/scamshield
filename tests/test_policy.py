@@ -55,3 +55,14 @@ def test_checked_evidence_comes_before_model_reasons():
     # live run 2026-11-30: four model reasons pushed the real evidence out of the 4-line alert
     d = decide(Signals(verdict=v(0.99, brand="PayPal"), brand_mismatch=True, scam_reports=5))
     assert d.reasons[0].startswith("sender is not the real PayPal") and d.reasons[-1] == "model reason"
+
+
+def test_scam_reports_about_a_verified_brand_domain_are_not_evidence():
+    # Live, 30 Nov: Google's real "Security alert" (no-reply@accounts.google.com) got 5 web results mentioning scams
+    d = decide(Signals(verdict=v(0.1, brand="Google"), brand_mismatch=False, official_domain="google.com", scam_reports=5))
+    assert d.action == "label_checked" and not d.alert
+
+
+def test_scam_reports_still_count_when_the_sender_is_not_verified():
+    d = decide(Signals(verdict=v(0.6, brand="PayPal"), brand_mismatch=True, official_domain="paypal.com", scam_reports=5))
+    assert d.action == "quarantine" and any("5 web results" in r for r in d.reasons)

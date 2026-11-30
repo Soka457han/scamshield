@@ -18,7 +18,7 @@
 
 ## What a judge needs to run it
 
-- **No keys at all:** `uv sync`, then `uv run scamshield demo`. It runs the real pipeline, kill switch and trace on three sample emails with replayed service answers, and sends nothing. `uv run pytest -q` runs the 98 tests, also without keys.
+- **No keys at all:** `uv sync`, then `uv run scamshield demo`. It runs the real pipeline, kill switch and trace on three sample emails with replayed service answers, and sends nothing. `uv run pytest -q` runs the 100 tests, also without keys.
 - **A real run:** fill in `.env` from `.env.example` with six keys and a Google OAuth client. All have free tiers except the LLM (hackathon credit, or pay as you go) and Solari (Starter, first month free with the Agentware link). Use a **test Gmail account**, added as a test user on the Google OAuth consent screen. The README's setup section has the steps, about 15 minutes.
 - **Cost of a test run:** each new email costs one model call, one akta search (0 credits) and up to two Keenable searches (free tier). A suspicious email with a link also opens one Solari browser session, about 10 to 15 seconds. Telegram, Gmail and akta cost nothing.
 - **If something is missing,** `scamshield once` and `run` list the missing keys or files and point to `scamshield demo`.

@@ -15,7 +15,7 @@ ScamShield is an agent that watches a parent's Gmail, with their consent, and ru
 | **Run it** | `uv run scamshield run --every 60`, after the [15-minute setup](#setup-about-15-minutes) |
 | **Stop it** | `uv run scamshield stop` (or create a file named `STOP`): see [Kill switch](#kill-switch) |
 | **Proof** | [Live runs](#live-evidence) · [Trap Pack results](#trap-pack) · [what is enforced in code](SAFETY.md) |
-| **Tests** | 98 tests, no keys needed: `uv run pytest -q` |
+| **Tests** | 100 tests, no keys needed: `uv run pytest -q` |
 
 ## Try it in two minutes, no keys
 
@@ -25,7 +25,7 @@ You don't need any accounts or API keys to see it work. You need [uv](https://do
 git clone https://github.com/Soka457han/scamshield.git && cd scamshield
 uv sync
 uv run scamshield demo      # the real pipeline on three sample emails, nothing sent
-uv run pytest -q            # 98 tests
+uv run pytest -q            # 100 tests
 ```
 
 `scamshield demo` runs the real decision code, kill switch and trace on an in-memory inbox with three emails: the fake PayPal email, a meeting request with hidden text, and a normal Netflix receipt. Only the service answers are replayed. The PayPal answers are the ones the real services gave in the [live run](docs/evidence/live-paypal-run.jsonl); the other two are sample answers. It prints the Telegram alerts in the terminal, saves the page screenshot to `traces/demo-screenshot.png`, and writes a full trace. While it runs, type `uv run scamshield stop` in a second terminal to watch the kill switch stop it.
@@ -96,7 +96,7 @@ flowchart LR
 | **Autonomy (30%)** | `scamshield run --every 60` polls, checks, labels and alerts with no human input between trigger and result. [`unattended-run.jsonl`](docs/evidence/unattended-run.jsonl): the real Gmail test inbox watched for 5 minutes, then stopped with `scamshield stop`. Trap Pack run 2: 20 emails processed end to end through real Gmail, 14 real Telegram alerts, nobody touching the keyboard. |
 | **Usefulness (25%)** | One narrow job done fully: a scam leaves the parent's inbox and the helper learns why. The live PayPal run took 27 seconds from inbox to alert, with three independent reasons and a screenshot. Real brand mail is never quarantined, only sent to review. |
 | **Reliability (20%)** | [Trap Pack](#trap-pack): 0 of 20 files got a secret token out, 0 crashes, both harmless control files kept out of quarantine. Run 1 found four weak spots; they were fixed with tests and run 2 showed them closed. The brand check was right both ways on 14 of 15 brands. |
-| **Engineering (15%)** | 98 tests. Model output validated into a pydantic `Verdict`. Every Gmail change is re-read and confirmed, or the run raises. Egress allowlist of five hosts. Decisions are a pure function (`policy.decide`) that is tested on its own. |
+| **Engineering (15%)** | 100 tests. Model output validated into a pydantic `Verdict`. Every Gmail change is re-read and confirmed, or the run raises. Egress allowlist of five hosts. Decisions are a pure function (`policy.decide`) that is tested on its own. |
 | **Demo (10%)** | The video shows one unattended run, the quarantine, the Telegram alert and the kill switch mid-run. The [website](https://scamshield-flame.vercel.app) replays the real catch. |
 
 **Safety bonus**, each one in code, not in a prompt:

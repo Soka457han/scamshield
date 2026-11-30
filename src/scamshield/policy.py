@@ -16,7 +16,9 @@ def _evidence(s: Signals) -> list[str]:
                      + (f" (real domain: {s.official_domain})" if s.official_domain else ""))
     if s.page_asks_credentials is True:
         found.append("the link opens a page asking for a password or card number")
-    if (s.scam_reports or 0) >= REPORTS_MIN:
+    # Searches for a big brand's own domain always mention scams that imitate it, so for a sender verified as
+    # the real brand they are noise (a real Google "Security alert" got 5), not evidence.
+    if (s.scam_reports or 0) >= REPORTS_MIN and s.brand_mismatch is not False:
         found.append(f"{s.scam_reports} web results report this sender as a scam")
     found += list(s.sender_flags)
     return found
