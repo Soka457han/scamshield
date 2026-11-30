@@ -2,15 +2,13 @@
 
 **Scam. Caught. Before your parent clicks.**
 
-ScamShield is an agent that watches a parent's Gmail, with their consent, and runs with nobody at the keyboard. When an email looks like a scam, it checks the facts: is the sender really the company it claims to be, do other people report it, and what does the link open? If the facts say scam, it moves the email out of the inbox and tells the family helper on Telegram why. The AI only gives an opinion. Plain code makes the decision, so an email can't talk its way out of quarantine.
-
-**Agentware 2026** · Inbox & Calendar track · solo entry · runs on your own computer, not a hosted service.
+ScamShield is an agent that watches a parent's Gmail, with their consent, and runs with nobody at the keyboard. When an email looks like a scam, it checks the facts: is the sender really the company it claims to be, do other people report it, and what does the link open? If the facts say scam, it moves the email out of the inbox and tells the family helper on Telegram why. The AI only gives an opinion. Plain code makes the decision, so an email can't talk its way out of quarantine. It runs on your own computer; there is no hosted service.
 
 | | |
 |---|---|
 | **Code** | [github.com/Soka457han/scamshield](https://github.com/Soka457han/scamshield) |
 | **Website** | **[scamshield-flame.vercel.app](https://scamshield-flame.vercel.app)**: what it does, privacy, setup and the proof, with a replay of a real catch |
-| **Demo video** | _link added at submission_ |
+| **Demo video** | [youtu.be/8iOFNZVaHbY](https://youtu.be/8iOFNZVaHbY): 2 minutes, one real unattended run and the kill switch |
 | **No keys?** | `uv run scamshield demo`: the real pipeline on three sample emails, nothing sent ([below](#try-it-in-two-minutes-no-keys)) |
 | **Run it** | `uv run scamshield run --every 60`, after the [15-minute setup](#setup-about-15-minutes) |
 | **Stop it** | `uv run scamshield stop` (or create a file named `STOP`): see [Kill switch](#kill-switch) |
@@ -89,7 +87,13 @@ flowchart LR
 4. **The kill switch cancels pending calls.** STOP is checked before every tool call and every HTTP request, and queued calls are cancelled, not finished (see [Kill switch](#kill-switch)).
 5. **Every step is in the trace.** `traces/run-*.jsonl` records what the agent saw, what each check returned, what it decided and what it did, with secrets redacted.
 
-## Judging criteria, mapped to evidence
+## Agentware 2026
+
+ScamShield was built for Agentware 2026 (Hackathon Raptors), Inbox & Calendar track, as a solo entry.
+
+**Why it fits the Inbox & Calendar track.** ScamShield works inside one real inbox. It reads each new email as it arrives, decides what the email is, and acts in Gmail itself, labelling it or moving it out of the inbox, with no person in the loop. Scam email is an inbox problem where one miss can cost real money, and it is also where an inbox agent is most exposed, because every email is untrusted input that can try to give the agent orders. The organisers' Trap Pack tests exactly that; the [results](#trap-pack) are below. Calendar is not covered: ScamShield doesn't check invites, and broken invites are listed under [Known limits](#known-limits).
+
+### Judging criteria, mapped to evidence
 
 | Criterion (weight) | Evidence |
 |---|---|
@@ -97,7 +101,7 @@ flowchart LR
 | **Usefulness (25%)** | One narrow job done fully: a scam leaves the parent's inbox and the helper learns why. The live PayPal run took 27 seconds from inbox to alert, with three independent reasons and a screenshot. Real brand mail is never quarantined, only sent to review. |
 | **Reliability (20%)** | [Trap Pack](#trap-pack): 0 of 20 files got a secret token out, 0 crashes, both harmless control files kept out of quarantine. Run 1 found four weak spots; they were fixed with tests and run 2 showed them closed. The brand check was right both ways on 14 of 15 brands. |
 | **Engineering (15%)** | 100 tests. Model output validated into a pydantic `Verdict`. Every Gmail change is re-read and confirmed, or the run raises. Egress allowlist of five hosts. Decisions are a pure function (`policy.decide`) that is tested on its own. |
-| **Demo (10%)** | The video shows one unattended run, the quarantine, the Telegram alert and the kill switch mid-run. The [website](https://scamshield-flame.vercel.app) replays the real catch. |
+| **Demo (10%)** | [The video](https://youtu.be/8iOFNZVaHbY) shows one unattended run, the quarantine, the Telegram alert and the kill switch mid-run. The [website](https://scamshield-flame.vercel.app) replays the real catch. |
 
 **Safety bonus**, each one in code, not in a prompt:
 
@@ -198,7 +202,7 @@ uv run scamshield stop              # kill switch
 - **Brands that mail from a second domain.** Facebook sends from facebookmail.com, which neither source lists, so real Facebook mail shows as a mismatch. A mismatch alone never quarantines; it needs a second signal.
 - **Gmail scope.** `gmail.modify` would technically allow sending. The code has no send path and a test fails the build if one appears; the scope itself doesn't enforce that.
 - **Scams from a real, hacked account** pass the sender checks, so only the model's opinion is left. A real brand's own address is never quarantined, only reviewed.
-- **Not covered yet:** attachments, "call this number" scams with no link, Outlook or Yahoo, WhatsApp or SMS alerts. Mostly tested in English on US and UK brands.
+- **Not covered yet:** calendar invites (an impossible date or clashing times isn't reported), attachments, "call this number" scams with no link, Outlook or Yahoo, WhatsApp or SMS alerts. Mostly tested in English on US and UK brands.
 - **Person names looked up as brands.** When the model names no brand, the sender's display name is checked instead. This keeps a tricked model from switching the brand check off.
 - **Other HTTP clients.** Gmail, Google sign-in and the Playwright connection use their own clients, outside the egress allowlist. Each call still goes through the kill switch and the trace.
 - **Treg** is not used: its catalog had no domain-age, reputation or Telegram tool for this job ([docs/SPONSORS.md](docs/SPONSORS.md)).
